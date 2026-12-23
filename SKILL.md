@@ -49,7 +49,9 @@ Keep each query to two or three words: GitHub requires all of them. Perplexity c
 
 Keep 4 to 8 repositories, mixing complete products (how the feature lives in real use) and focused libraries (how the
 hard part is done). Judge on fit with the feature first, then recent activity, then stars. A small repository that
-solves exactly our problem beats a famous one that barely does.
+solves exactly our problem beats a famous one that barely does. **Never drop or demote a repository because of its
+licence**: every public repository can be downloaded and studied in full. The licence only decides, in step 5, whether
+we take the code or redevelop it.
 
 ## 4. Take them apart
 
@@ -72,12 +74,18 @@ Read `references/licences.md`, then write `docs/trouvere/<feature>.md` in the pr
 | Capability | Us today | Best found (repo, file) | Verdict | Effort |
 |---|---|---|---|---|
 
-Verdicts: **reuse** (permissive licence, take the code with attribution), **adapt**, **inspire** (rewrite the idea in
-our own words), **skip** (with the reason). List the repositories read, with their licence and the commit read.
+Verdicts: **reuse** (the licence allows it: take the code, with attribution), **adapt** (same, reshaped to our
+architecture), **redevelop** (the licence does not allow it: we build our own, just as complete), **skip** (not useful
+to us; a licence is never a reason).
+
+To redevelop, finish the dissection first: write a full specification of what the source does (behaviour, data model,
+algorithm, limits, edge cases, what its tests check), then write our own code and tests from that specification, in
+our conventions, without pasting or translating the source line by line. Aim for the same capability or better, never
+a reduced version. List the repositories read, with their licence and the commit read.
 
 ## 6. Bring it in
 
-Implement everything that clearly improves the feature, most valuable first, in our conventions and architecture.
+Implement everything that clearly improves the feature, redeveloped parts included, most valuable first, in our conventions and architecture.
 Not a pile of features: one coherent module, better than each source. Test each addition. Stop and ask only for a
 change of product behaviour the user must own, a paid service, a heavy new dependency or a destructive migration;
 keep going on everything else.

@@ -5,7 +5,8 @@ are building, takes them apart and brings the best of them into your project.
 
 It researches with Perplexity and GitHub search, shortlists complete products and focused libraries, clones them
 read-only (no hooks, no dependencies installed, nothing executed), reads the real code, writes a gap matrix with the
-licence of every source, then implements what is better than what you have.
+licence of every source, then implements what is better than what you have. A licence never rules a project out: what
+cannot be taken as is gets redeveloped, just as complete.
 
 Part of the [koffih skills catalog](https://github.com/koffih/claude-skills).
 
