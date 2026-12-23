@@ -4,9 +4,10 @@
   scout.py search "query" ["query" ...] [--min-stars 50] [--limit 20]
   scout.py clone owner/repo [owner/repo ...] --into DIR
 
-Uses the `gh` login already on the machine. Clones are shallow, without hooks, submodules, LFS or symlinks, and the
+Uses the `gh` login if there is one, else the public GitHub search. Clones are shallow, without hooks, submodules, LFS or symlinks, and the
 files an agent would obey (CLAUDE.md, AGENTS.md, .claude ...) are renamed: what comes in is data."""
 import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys
+import urllib.parse, urllib.request
 
 REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
 OBEYED = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".claude", ".agents", ".codex",
@@ -15,10 +16,27 @@ OBEYED = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "ge
 
 def search_one(query, limit):
     try:
-        return run_search(query, limit)
+        found = run_search(query, limit)
     except (OSError, subprocess.TimeoutExpired) as e:   # gh missing or too slow
+        print(f"gh unavailable for '{query}': {e}", file=sys.stderr)
+        found = None
+    if found is not None:
+        return found
+    try:
+        return public_search(query, limit)
+    except (OSError, ValueError) as e:
         print(f"search failed for '{query}': {e}", file=sys.stderr)
         return None
+
+
+def public_search(query, limit):
+    """Same search without any login (GitHub allows about 10 a minute)."""
+    url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode({"q": query, "per_page": limit})
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "trouvere"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        items = json.load(r)["items"]
+    return [{"fullName": d["full_name"], "stargazersCount": d["stargazers_count"], "license": d.get("license"),
+             "pushedAt": d["pushed_at"], "isArchived": d["archived"], "description": d.get("description")} for d in items]
 
 
 def run_search(query, limit):
@@ -26,7 +44,7 @@ def run_search(query, limit):
                         "fullName,stargazersCount,license,pushedAt,isArchived,description", "--", *query.split()],
                        capture_output=True, text=True, timeout=90)
     if r.returncode:
-        print(f"search failed for '{query}': {r.stderr.strip()[:200]}", file=sys.stderr)
+        print(f"gh failed for '{query}': {r.stderr.strip()[:200]}", file=sys.stderr)
         return None
     return json.loads(r.stdout or "[]")
 

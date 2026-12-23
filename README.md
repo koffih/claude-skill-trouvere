@@ -21,7 +21,8 @@ current project, `| bash -s -- --uninstall` removes it.
 
 ## Requirements
 
-- `git`, `python3`, and the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
+- `git` and `python3`. The [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) is optional: without it the
+  public search is used, about ten queries a minute.
 - Optional: a Perplexity API key, in `PERPLEXITY_API_KEY` or in `~/.config/perplexity/cle.env`. Each question is billed
   by Perplexity to your account. Without a key the skill uses web search.
 
