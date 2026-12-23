@@ -13,9 +13,12 @@
 #
 # Shared folders: when the skills folder belongs to another account (for
 # example /opt/<project>/.claude used by both root and dev), root works in it
-# as that account. Root never runs git in a tree another user can write to,
+# as that account. Root never runs git in a folder owned by another account,
 # and the owner keeps managing its own skills.
 set -euo pipefail
+
+# In a function, so a download cut halfway runs nothing.
+main() {
 
 NAME="trouvere"
 REPO="koffih/claude-skill-trouvere"
@@ -153,3 +156,6 @@ fi
 
 echo
 echo "Start a new Claude Code session, then run:  /$NAME"
+}
+
+main "$@"

@@ -6,13 +6,22 @@
 
 Uses the `gh` login already on the machine. Clones are shallow, without hooks, submodules, LFS or symlinks, and the
 files an agent would obey (CLAUDE.md, AGENTS.md, .claude ...) are renamed: what comes in is data."""
-import argparse, concurrent.futures, json, os, re, subprocess, sys
+import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys
 
 REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
-OBEYED = {"claude.md", "claude.local.md", "agents.md", "gemini.md", ".claude", ".cursorrules", ".cursor", ".mcp.json"}
+OBEYED = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".claude", ".agents", ".codex",
+          ".cursor", ".cursorrules", ".windsurfrules", ".clinerules", ".mcp.json", "copilot-instructions.md"}
 
 
 def search_one(query, limit):
+    try:
+        return run_search(query, limit)
+    except (OSError, subprocess.TimeoutExpired) as e:   # gh missing or too slow
+        print(f"search failed for '{query}': {e}", file=sys.stderr)
+        return None
+
+
+def run_search(query, limit):
     r = subprocess.run(["gh", "search", "repos", "--limit", str(limit), "--json",
                         "fullName,stargazersCount,license,pushedAt,isArchived,description", "--", *query.split()],
                        capture_output=True, text=True, timeout=90)
@@ -58,7 +67,10 @@ def neutralise(root):
         for name in dirs + files:
             if name.lower() in OBEYED:
                 path = os.path.join(folder, name)
-                os.rename(path, path + ".untrusted")
+                target, n = path + ".untrusted", 1
+                while os.path.lexists(target):   # a hostile repository may already hold that name
+                    target, n = f"{path}.untrusted{n}", n + 1
+                os.rename(path, target)
                 renamed.append(os.path.relpath(path, root))
         dirs[:] = [d for d in dirs if d.lower() not in OBEYED]
     return renamed
@@ -69,19 +81,33 @@ def clone_one(name, into):
         return f"{name}: not an owner/repo name", False
     dest = os.path.join(into, name.replace("/", "__"))
     if os.path.exists(dest):
-        return f"{name}: already in {dest}", True
+        return f"{name}: {dest} already exists, use it or choose another --into", False
+    part = dest + ".part"   # takes its final name only once cloned and neutralised
+    shutil.rmtree(part, ignore_errors=True)
+    try:
+        message, ok = fetch(name, part, dest)
+        if ok:
+            os.rename(part, dest)
+        return message, ok
+    except OSError as e:
+        return f"{name}: discarded, {e}", False
+    finally:
+        shutil.rmtree(part, ignore_errors=True)
+
+
+def fetch(name, part, dest):
     env = dict(os.environ, GIT_LFS_SKIP_SMUDGE="1", GIT_TERMINAL_PROMPT="0")
     try:
         r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "clone", "--depth", "1",
-                            "--filter=blob:limit=1m", "--no-tags", "--quiet", f"https://github.com/{name}.git", dest],
+                            "--filter=blob:limit=1m", "--no-tags", "--quiet", f"https://github.com/{name}.git", part],
                            capture_output=True, text=True, timeout=240, env=env)
     except subprocess.TimeoutExpired:
         return f"{name}: clone too slow (over 240 s), skipped", False
     if r.returncode:
         return f"{name}: clone failed: {r.stderr.strip()[:200]}", False
-    renamed = neutralise(dest)
-    head = subprocess.run(["git", "-C", dest, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    licences = [f for f in os.listdir(dest) if f.upper().startswith(("LICENSE", "LICENCE", "COPYING"))]
+    renamed = neutralise(part)
+    head = subprocess.run(["git", "-C", part, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    licences = [f for f in os.listdir(part) if f.upper().startswith(("LICENSE", "LICENCE", "COPYING"))]
     note = f", instruction files renamed: {', '.join(renamed[:5])}" if renamed else ""
     return f"{name}: {dest} (commit {head}, licence file: {', '.join(licences) or 'NONE'}{note})", True
 

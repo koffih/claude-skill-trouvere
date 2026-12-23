@@ -24,6 +24,28 @@ class Scout(unittest.TestCase):
             self.assertEqual(left, [])
             self.assertTrue(os.path.exists(os.path.join(d, "README.md")))
 
+    def test_hostile_name_collision(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in (".claude/a", ".claude.untrusted/b", "sub/CLAUDE.md"):
+                os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+                open(os.path.join(d, f), "w").close()
+            scout.neutralise(d)
+            left = [f for _, dirs, files in os.walk(d) for f in dirs + files if f.lower() in scout.OBEYED]
+            self.assertEqual(left, [])
+            self.assertTrue(os.path.exists(os.path.join(d, ".claude.untrusted", "b")))
+
+    def test_failed_clone_leaves_nothing(self):
+        def broken(name, part, dest):
+            os.makedirs(part)
+            raise OSError("boom")
+        real, scout.fetch = scout.fetch, broken
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                self.assertFalse(scout.clone_one("a/b", d)[1])
+                self.assertEqual(os.listdir(d), [])
+        finally:
+            scout.fetch = real
+
     def test_merge_ranks_repositories_found_by_several_queries(self):
         r = lambda n, s: {"fullName": n, "stargazersCount": s}
         got = scout.merge([[r("a/big", 900), r("a/both", 100), r("a/tiny", 1)], [r("a/both", 100)]], 50)
@@ -41,6 +63,7 @@ class Perplexity(unittest.TestCase):
         os.environ.pop("PERPLEXITY_API_KEY", None)
         os.environ["PERPLEXITY_CLE_ENV"] = "/nonexistent"
         self.assertEqual(perplexity.main(["q"]), 2)
+        self.assertEqual(perplexity.main(["q", "--effort"]), 1)
 
 
 if __name__ == "__main__":

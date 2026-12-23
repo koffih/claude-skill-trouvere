@@ -8,7 +8,7 @@ The key comes from PERPLEXITY_API_KEY, else from the file named by PERPLEXITY_CL
 line. Exit 2: no key (use web search instead). Exit 1: the API failed."""
 import json, os, sys, time, urllib.error, urllib.request
 
-URL = os.environ.get("PERPLEXITY_URL", "https://api.perplexity.ai/v1/agent")
+URL = "https://api.perplexity.ai/v1/agent"
 
 
 def key():
@@ -40,8 +40,8 @@ def main(argv):
     effort = "medium"
     if "--effort" in argv:
         i = argv.index("--effort")
-        effort, argv = argv[i + 1], argv[:i] + argv[i + 2:]
-    if len(argv) != 1:
+        effort, argv = "".join(argv[i + 1:i + 2]), argv[:i] + argv[i + 2:]
+    if len(argv) != 1 or effort not in ("fast", "low", "medium", "high"):
         print(__doc__, file=sys.stderr)
         return 1
     k = key()

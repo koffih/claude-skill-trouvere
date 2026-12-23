@@ -15,7 +15,8 @@ Part of the [koffih skills catalog](https://github.com/koffih/claude-skills).
 curl -fsSL https://raw.githubusercontent.com/koffih/claude-skill-trouvere/main/install.sh | bash
 ```
 
-Run the same command again to update. `--project` installs into the current project, `--uninstall` removes it.
+Run the same command again to update. Options go after `bash -s --`: `| bash -s -- --project` installs into the
+current project, `| bash -s -- --uninstall` removes it.
 
 ## Requirements
 
